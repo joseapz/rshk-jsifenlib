@@ -6,7 +6,7 @@ public enum TiTiOpe {
     B2B((short) 1, "Business To Business"),
     B2C((short) 2, "Business To Consumer"),
     B2G((short) 3, "Business To Government"),
-    B2F((short) 4, "Business To Freelancer");
+    B2F((short) 4, "Business To Foreign");
 
     private short val;
     private String descripcion;

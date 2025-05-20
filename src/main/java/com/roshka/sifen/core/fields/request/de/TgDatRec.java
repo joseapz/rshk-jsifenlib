@@ -49,8 +49,12 @@ public class TgDatRec extends SifenObjectBase {
 
         if (this.iNatRec.getVal() == 2) {
             gDatRec.addChildElement("iTipIDRec").setTextContent(String.valueOf(this.iTipIDRec.getVal()));
-            gDatRec.addChildElement("dDTipIDRec")
-                    .setTextContent(SifenUtil.coalesce(this.iTipIDRec.getDescripcion(), this.dDTipIDRec));
+            if (this.iTipIDRec.getVal() == 9) {
+                gDatRec.addChildElement("dDTipIDRec").setTextContent(this.dDTipIDRec);
+            } else {
+                gDatRec.addChildElement("dDTipIDRec")
+                        .setTextContent(SifenUtil.coalesce(this.iTipIDRec.getDescripcion(), this.dDTipIDRec));
+            }
             gDatRec.addChildElement("dNumIDRec").setTextContent(SifenUtil.coalesce(this.dNumIDRec, "0"));
         }
 
