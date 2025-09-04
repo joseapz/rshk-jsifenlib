@@ -31,8 +31,8 @@ abstract class BaseRequest {
     abstract SOAPMessage setupSoapMessage(GenerationCtx generationCtx) throws SifenException;
 
     abstract BaseResponse processResponse(SOAPResponse soapResponse) throws SifenException;
-    
-    public BaseResponse makeRequest(GenerationCtx generationCtx,String url) throws SifenException {
+
+    public BaseResponse makeRequest(GenerationCtx generationCtx, String url) throws SifenException {
         try {
             // Preparamos el mensaje
             SOAPMessage message = this.setupSoapMessage(generationCtx);
@@ -40,7 +40,7 @@ abstract class BaseRequest {
             message.setProperty(SOAPMessage.CHARACTER_SET_ENCODING, "UTF-8");
             logger.info("XML generado, se realiza la petición");
 
-//             Para obtener el xml
+            // Para obtener el xml
             final StringWriter sw = new StringWriter();
 
             try {
@@ -53,7 +53,7 @@ abstract class BaseRequest {
 
             String xml = sw.toString();
             logger.info("Este es el xml a enviarse a la SIFEN \n" + xml);
-//            System.out.println(xml);
+            // System.out.println(xml);
             // Realizamos la consulta
             String requestUrl = SifenUtil.coalesce(sifenConfig.getUrlBase(), sifenConfig.getUrlBaseLocal()) + url;
             BaseResponse response = this.processResponse(SoapHelper.makeSoapRequest(sifenConfig, requestUrl, message));

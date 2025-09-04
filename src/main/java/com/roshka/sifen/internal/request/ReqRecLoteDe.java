@@ -32,14 +32,15 @@ import java.util.List;
 import java.util.logging.Logger;
 
 /**
- * Clase encargada de la petición de Recepción de Lote de Documentos Electrónicos.
+ * Clase encargada de la petición de Recepción de Lote de Documentos
+ * Electrónicos.
  */
 public class ReqRecLoteDe extends BaseRequest {
     private List<DocumentoElectronico> DEList;
     private final static Logger logger = Logger.getLogger(ReqRecLoteDe.class.toString());
-//    @Value("#{new Boolean('${useReceivedCDC}')}")
-//    public Boolean useReceivedCDC;
-//    private Boolean useReceivedCDC = true;
+    // @Value("#{new Boolean('${useReceivedCDC}')}")
+    // public Boolean useReceivedCDC;
+    // private Boolean useReceivedCDC = true;
 
     public ReqRecLoteDe(long dId, SifenConfig sifenConfig) {
         super(dId, sifenConfig);
@@ -60,12 +61,13 @@ public class ReqRecLoteDe extends BaseRequest {
             for (DocumentoElectronico DE : DEList) {
                 DE.setupDE(generationCtx, rLoteDE, this.getSifenConfig());
             }
-//            FIN CAMBIO
+            // FIN CAMBIO
 
             // Obtenemos el XML
             final StringWriter sw = new StringWriter();
             try {
-                TransformerFactory.newInstance().newTransformer().transform(new DOMSource(rLoteDE), new StreamResult(sw));
+                TransformerFactory.newInstance().newTransformer().transform(new DOMSource(rLoteDE),
+                        new StreamResult(sw));
             } catch (TransformerException e) {
                 throw new RuntimeException(e);
             }
@@ -79,7 +81,8 @@ public class ReqRecLoteDe extends BaseRequest {
 
             return message;
         } catch (SOAPException | IOException e) {
-            throw SifenExceptionUtil.requestPreparationError("Ocurrió un error al preparar el cuerpo de la petición SOAP", e);
+            throw SifenExceptionUtil
+                    .requestPreparationError("Ocurrió un error al preparar el cuerpo de la petición SOAP", e);
         }
     }
 

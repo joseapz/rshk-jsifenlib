@@ -45,7 +45,8 @@ public class TgTotSub extends SifenObjectBase {
     private BigDecimal dTBasGraIVA = BigDecimal.ZERO;
     private BigDecimal dTotalGs = BigDecimal.ZERO;
 
-    public void setupSOAPElements(SOAPElement DE, TTiDE iTiDE, TgDtipDE gDtipDE, TgOpeCom gOpeCom) throws SOAPException {
+    public void setupSOAPElements(SOAPElement DE, TTiDE iTiDE, TgDtipDE gDtipDE, TgOpeCom gOpeCom)
+            throws SOAPException {
         resetValues();
 
         TTImp iTImp = gOpeCom.getiTImp();
@@ -89,20 +90,27 @@ public class TgTotSub extends SifenObjectBase {
             if (iTiDE.getVal() == 4)
                 this.dTotOpe = this.dTotOpe.add(dTotOpeItem);
 
-            this.dTotDesc = this.dTotDesc.add(SifenUtil.coalesce(gCamItem.getgValorItem().getgValorRestaItem().getdDescItem().multiply(gCamItem.getdCantProSer()), BigDecimal.ZERO));
-            this.dTotDescGlotem = this.dTotDescGlotem.add(SifenUtil.coalesce(gCamItem.getgValorItem().getgValorRestaItem().getdDescGloItem(), BigDecimal.ZERO));
-            this.dTotAntItem = this.dTotAntItem.add(SifenUtil.coalesce(gCamItem.getgValorItem().getgValorRestaItem().getdAntPreUniIt(), BigDecimal.ZERO));
-            this.dTotAnt = this.dTotAnt.add(SifenUtil.coalesce(gCamItem.getgValorItem().getgValorRestaItem().getdAntGloPreUniIt(), BigDecimal.ZERO));
+            this.dTotDesc = this.dTotDesc.add(SifenUtil.coalesce(
+                    gCamItem.getgValorItem().getgValorRestaItem().getdDescItem().multiply(gCamItem.getdCantProSer()),
+                    BigDecimal.ZERO));
+            this.dTotDescGlotem = this.dTotDescGlotem.add(SifenUtil
+                    .coalesce(gCamItem.getgValorItem().getgValorRestaItem().getdDescGloItem(), BigDecimal.ZERO));
+            this.dTotAntItem = this.dTotAntItem.add(SifenUtil
+                    .coalesce(gCamItem.getgValorItem().getgValorRestaItem().getdAntPreUniIt(), BigDecimal.ZERO));
+            this.dTotAnt = this.dTotAnt.add(SifenUtil
+                    .coalesce(gCamItem.getgValorItem().getgValorRestaItem().getdAntGloPreUniIt(), BigDecimal.ZERO));
 
             if (!cMoneOpe.name().equals("PYG") && dCondTiCam.getVal() == 2)
                 this.dTotalGs = this.dTotalGs.add(gCamItem.getgValorItem().getgValorRestaItem().getdTotOpeGs());
         }
 
-        if (iTiDE.getVal() != 4 && (iTImp.getVal() == 1 || iTImp.getVal() == 3 || iTImp.getVal() == 4 || iTImp.getVal() == 5)) {
+        if (iTiDE.getVal() != 4
+                && (iTImp.getVal() == 1 || iTImp.getVal() == 3 || iTImp.getVal() == 4 || iTImp.getVal() == 5)) {
             this.dTotOpe = this.dSub10.add(this.dSub5).add(this.dSubExo).add(this.dSubExe);
         }
         this.dDescTotal = this.dTotDesc.add(this.dTotDescGlotem);
-        this.dPorcDescTotal = this.dDescTotal.multiply(BigDecimal.valueOf(100)).divide(this.dTotOpe.add(this.dDescTotal), 2, RoundingMode.HALF_UP);
+        this.dPorcDescTotal = this.dTotDescGlotem.multiply(BigDecimal.valueOf(100))
+                .divide(this.dTotOpe.add(this.dDescTotal), 2, RoundingMode.HALF_UP);
         this.dAnticipo = this.dTotAntItem.add(this.dTotAnt);
 
         this.dRedon = RedondeoUtil.redondeoOficialSET(cMoneOpe, this.dTotOpe);
@@ -113,7 +121,8 @@ public class TgTotSub extends SifenObjectBase {
             this.dIVAComi = this.dComi.divide(BigDecimal.valueOf(1.1), scale, RoundingMode.HALF_UP);
         }
 
-        this.dTotIVA = this.dIVA5.add(this.dIVA10).subtract(this.dLiqTotIVA5).subtract(this.dLiqTotIVA10).add(this.dIVAComi);
+        this.dTotIVA = this.dIVA5.add(this.dIVA10).subtract(this.dLiqTotIVA5).subtract(this.dLiqTotIVA10)
+                .add(this.dIVAComi);
         this.dTBasGraIVA = this.dBaseGrav5.add(this.dBaseGrav10);
 
         if (!cMoneOpe.name().equals("PYG") && dCondTiCam.getVal() == 1)
