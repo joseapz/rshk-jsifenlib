@@ -5,3 +5,6 @@ gradle/
 tmp/
 src/test/resources/test.properties
 bin/
+
+# Puertos y host por worktree (scripts/wt-setup.sh)
+/.wt-env
