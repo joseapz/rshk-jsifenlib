@@ -38,7 +38,8 @@ Opciones:
 
 <nombre|path>: el nombre usado en wt-new.sh o un path listado en
 'git worktree list'. Se niega a eliminar el checkout principal. Sin --force,
-un cambio sin commitear en el worktree o en un submodulo anidado rechaza la
+un cambio sin commitear en el worktree o en un submodulo anidado, o un commit
+de un submodulo anidado sin ninguna rama, tag ni ref remota (detached HEAD), rechaza la
 operacion antes de eliminar nada.
 EOF
 }
@@ -65,10 +66,15 @@ parse_args() {
 # carga su rama.
 resolve_target() {
   local logical candidate line current=""
-  if [[ "$TARGET" == */* || -d "$TARGET" ]]; then
+  # Un nombre sin "/" se busca primero en el contenedor (como lo imprimio
+  # wt-new.sh), aunque exista un directorio homonimo en el cwd; "." y ".."
+  # son paths. Si no esta en el contenedor, un directorio relativo vale.
+  if [[ "$TARGET" == */* || "$TARGET" == . || "$TARGET" == .. ]]; then
     logical="$TARGET"
-  else
+  elif [[ -d "$(wt_dir_for "$TARGET")" || ! -d "$TARGET" ]]; then
     logical="$(wt_dir_for "$TARGET")"
+  else
+    logical="$TARGET"
   fi
   [[ -d "$logical" ]] || fail "No existe el worktree '$TARGET' (se esperaba: $logical). Ver 'git worktree list'."
   candidate="$(canon "$logical")"
@@ -100,14 +106,22 @@ force_flags() {
 # medias.
 check_clean() {
   [[ "$FORCE" -eq 0 ]] || return 0
-  local sha path dirty=()
+  local sha path dirty=() orphan=()
   [[ -n "$(git -C "$WT_PATH" status --porcelain --ignore-submodules=all 2>/dev/null)" ]] && dirty+=(".")
   while IFS=$'\t' read -r sha path; do
     [[ -n "$path" && -e "$WT_PATH/$path/.git" ]] || continue
     [[ -n "$(git -C "$WT_PATH/$path" status --porcelain 2>/dev/null)" ]] && dirty+=("$path")
+    # Commits hechos en detached HEAD: "git worktree remove" borra el HEAD y
+    # el reflog del worktree anidado, y quedarian sin ninguna referencia. El
+    # commit que registra el gitlink commiteado ya lo conserva el superproyecto.
+    [[ "$(git -C "$WT_PATH/$path" rev-parse HEAD 2>/dev/null)" == "$(git -C "$WT_PATH" rev-parse "HEAD:$path" 2>/dev/null)" ]] && continue
+    [[ -n "$(git -C "$WT_PATH/$path" rev-list -n 1 HEAD --not --branches --tags --remotes 2>/dev/null)" ]] && orphan+=("$path")
   done < <(git -C "$WT_PATH" ls-files -s 2>/dev/null | awk '$1 == "160000" { print $2"\t"$4 }')
   if [[ ${#dirty[@]} -gt 0 ]]; then
     fail "Hay cambios sin commitear en: ${dirty[*]} (dentro de $WT_PATH). No se elimino nada; usa --force para descartarlos."
+  fi
+  if [[ ${#orphan[@]} -gt 0 ]]; then
+    fail "Hay commits sin ninguna rama, tag ni ref remota (detached HEAD) en el submodulo: ${orphan[*]} (dentro de $WT_PATH). No se elimino nada; para conservarlos crea una rama (git -C <submodulo> switch -c <rama>) o usa --force para perderlos."
   fi
 }
 

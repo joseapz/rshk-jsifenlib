@@ -174,9 +174,12 @@ migrate_worktree_config() {
     return 0
   fi
   info "Migrando core.worktree compartido a config por-worktree: $repo"
+  # Primero se escribe el valor por-worktree y recien despues se quita el
+  # compartido: si la escritura falla, el checkout principal conserva su
+  # core.worktree y sigue resolviendo su working tree.
   git -C "$repo" config extensions.worktreeConfig true
-  git config -f "$common/config" --unset core.worktree
   git -C "$repo" config --worktree core.worktree "$shared"
+  git config -f "$common/config" --unset core.worktree
 }
 
 # Emite "<sha>\t<path>" por cada gitlink del worktree (de la ref base si el
@@ -197,7 +200,9 @@ mount_submodules() {
   local sha path sub_main target out
   MOUNTED_SUBMODULES=()
 
-  while IFS=$'\t' read -r sha path; do
+  # Los gitlinks llegan por el fd 3: ningun hijo del bucle puede consumirlos
+  # leyendo el stdin.
+  while IFS=$'\t' read -r -u 3 sha path; do
     [[ -n "$path" ]] || continue
     sub_main="$REPO_ROOT/$path"
     if [[ ! -e "$sub_main/.git" ]]; then
@@ -219,7 +224,7 @@ mount_submodules() {
     target="$sha"
     if ! git -C "$sub_main" cat-file -e "${sha}^{commit}" 2>/dev/null; then
       info "Commit $sha de '$path' no esta localmente; intentando 'git fetch origin'..."
-      git -C "$sub_main" fetch --quiet origin 2>/dev/null || true
+      git -C "$sub_main" fetch --quiet origin 2>/dev/null </dev/null || true
       if ! git -C "$sub_main" cat-file -e "${sha}^{commit}" 2>/dev/null; then
         target="$(git -C "$sub_main" rev-parse HEAD)"
         warn "no se encontro el commit $sha de '$path'; se monta en el HEAD del submodulo ($target)."
@@ -231,11 +236,11 @@ mount_submodules() {
       rmdir "$WT_PATH/$path"
     fi
     mkdir -p "$(dirname "$WT_PATH/$path")"
-    out="$(git -C "$sub_main" worktree add --detach "$WT_PATH/$path" "$target" 2>&1)" \
+    out="$(git -C "$sub_main" worktree add --detach "$WT_PATH/$path" "$target" 2>&1 </dev/null)" \
       || fail "No se pudo montar el submodulo '$path':
 $out"
     MOUNTED_SUBMODULES+=("$path")
-  done < <(list_gitlinks)
+  done 3< <(list_gitlinks)
 
   if [[ ${#MOUNTED_SUBMODULES[@]} -gt 0 ]]; then
     info "Submodulos montados como worktrees anidados: ${MOUNTED_SUBMODULES[*]}"
@@ -258,7 +263,7 @@ submodule_setup_script() {
 delegate_submodule_setups() {
   [[ "$WT_MOUNT_SUBMODULES" -eq 1 ]] || return 0
   local sha path script args
-  while IFS=$'\t' read -r sha path; do
+  while IFS=$'\t' read -r -u 3 sha path; do
     [[ -n "$path" ]] || continue
     [[ -e "$REPO_ROOT/$path/.git" ]] || continue
     script="$(submodule_setup_script "$path")"
@@ -278,9 +283,9 @@ delegate_submodule_setups() {
     fi
     [[ "$DRY_RUN" -eq 1 ]] && args+=(--dry-run)
     info "Preparando submodulo '$path' con su setup..."
-    bash "$script" ${args[@]+"${args[@]}"} "$WT_PATH/$path" \
+    bash "$script" ${args[@]+"${args[@]}"} "$WT_PATH/$path" </dev/null \
       || fail "Fallo el setup del submodulo '$path'."
-  done < <(list_gitlinks)
+  done 3< <(list_gitlinks)
 }
 
 # --- Recursos del worktree ----------------------------------------------------
@@ -357,12 +362,20 @@ link_siblings() {
 }
 
 install_deps() {
-  local check lock cmd dir argv
+  local check lock cmd dir argv marker sum gitdir
   for check in ${WT_DEP_CHECKS[@]+"${WT_DEP_CHECKS[@]}"}; do
     IFS='|' read -r lock cmd dir <<<"$check"
     [[ -f "$WT_PATH/$lock" ]] || continue
-    if [[ -e "$WT_PATH/$dir" ]] && cmp -s "$REPO_ROOT/$lock" "$WT_PATH/$lock"; then
-      continue
+    # Marcador en el gitdir del worktree (fuera del working tree): recuerda el
+    # lockfile ya instalado para no repetir la instalacion en cada setup. Si el
+    # gitdir no se resuelve, no hay marcador (nunca se escribe fuera de el).
+    gitdir="$(git -C "$WT_PATH" rev-parse --path-format=absolute --git-dir 2>/dev/null || true)"
+    marker=""
+    [[ -n "$gitdir" && -d "$gitdir" ]] && marker="$gitdir/wt-deps-${lock//[^A-Za-z0-9]/_}"
+    sum="$(cksum <"$WT_PATH/$lock")"
+    if [[ -e "$WT_PATH/$dir" ]]; then
+      cmp -s "$REPO_ROOT/$lock" "$WT_PATH/$lock" && continue
+      [[ -n "$marker" && "$(cat "$marker" 2>/dev/null)" == "$sum" ]] && continue
     fi
     read -r -a argv <<<"$cmd"
     if [[ "$DRY_RUN" -eq 1 ]]; then
@@ -371,6 +384,7 @@ install_deps() {
     fi
     info "'$lock' difiere del checkout principal o falta '$dir'. Ejecutando: $cmd"
     (cd "$WT_PATH" && "${argv[@]}") || fail "Fallo '$cmd' en $WT_PATH."
+    [[ -z "$marker" ]] || printf '%s\n' "$sum" >"$marker"
   done
 }
 
@@ -439,7 +453,17 @@ allocate_ports() {
   [[ "$DRY_RUN" -eq 1 ]] || exclude_wt_env
 
   if [[ -f "$env_file" ]]; then
-    info "Puertos ya asignados ($WT_ENV_FILE existente), se conservan."
+    if [[ -n "${PORTS_FROM:-}" && -f "$PORTS_FROM" ]] && ! cmp -s "$PORTS_FROM" "$env_file"; then
+      # --ports-from gana sobre un .wt-env previo: el superproyecto manda.
+      if [[ "$DRY_RUN" -eq 1 ]]; then
+        info "[dry-run] cp $PORTS_FROM $env_file (reemplaza los puertos previos)"
+      else
+        cp "$PORTS_FROM" "$env_file"
+        info "Puertos actualizados desde $PORTS_FROM (--ports-from)."
+      fi
+    else
+      info "Puertos ya asignados ($WT_ENV_FILE existente), se conservan."
+    fi
     # --name explicito (wt-setup.sh) cambia el host aunque los puertos se conserven.
     local host
     host="$(wt_hostname)"
