@@ -101,22 +101,42 @@ force_flags() {
   return 0
 }
 
+# HEAD de los demas worktrees del repo del submodulo $1 (excluye el propio):
+# un commit que otro worktree sostiene no se pierde al eliminar este. Un
+# worktree cuyo directorio ya no existe ("prunable") no cuenta: git worktree
+# prune lo descarta junto con su HEAD.
+other_worktree_heads() {
+  local self line cur=""
+  self="$(canon "$1")" || return 0
+  while IFS= read -r line; do
+    case "$line" in
+      worktree\ *) cur="$(canon "${line#worktree }" 2>/dev/null || true)" ;;
+      HEAD\ *)
+        [[ -z "$cur" || "$cur" == "$self" || "${line#HEAD }" =~ ^0+$ ]] || printf '%s\n' "${line#HEAD }"
+        ;;
+    esac
+  done < <(git -C "$1" worktree list --porcelain 2>/dev/null </dev/null)
+}
+
 # Antes de tocar nada: sin --force, un cambio sin commitear (en el worktree
 # o en un submodulo anidado) rechaza la operacion completa, sin dejarla a
 # medias.
 check_clean() {
   [[ "$FORCE" -eq 0 ]] || return 0
-  local sha path dirty=() orphan=()
+  local sha path others dirty=() orphan=()
   [[ -n "$(git -C "$WT_PATH" status --porcelain --ignore-submodules=all 2>/dev/null)" ]] && dirty+=(".")
-  while IFS=$'\t' read -r sha path; do
+  while IFS=$'\t' read -r -u 3 sha path; do
     [[ -n "$path" && -e "$WT_PATH/$path/.git" ]] || continue
-    [[ -n "$(git -C "$WT_PATH/$path" status --porcelain 2>/dev/null)" ]] && dirty+=("$path")
+    [[ -n "$(git -C "$WT_PATH/$path" status --porcelain 2>/dev/null </dev/null)" ]] && dirty+=("$path")
     # Commits hechos en detached HEAD: "git worktree remove" borra el HEAD y
     # el reflog del worktree anidado, y quedarian sin ninguna referencia. El
     # commit que registra el gitlink commiteado ya lo conserva el superproyecto.
-    [[ "$(git -C "$WT_PATH/$path" rev-parse HEAD 2>/dev/null)" == "$(git -C "$WT_PATH" rev-parse "HEAD:$path" 2>/dev/null)" ]] && continue
-    [[ -n "$(git -C "$WT_PATH/$path" rev-list -n 1 HEAD --not --branches --tags --remotes 2>/dev/null)" ]] && orphan+=("$path")
-  done < <(git -C "$WT_PATH" ls-files -s 2>/dev/null | awk '$1 == "160000" { print $2"\t"$4 }')
+    [[ "$(git -C "$WT_PATH/$path" rev-parse HEAD 2>/dev/null </dev/null)" == "$(git -C "$WT_PATH" rev-parse "HEAD:$path" 2>/dev/null </dev/null)" ]] && continue
+    # Tambien lo conserva el HEAD de otro worktree del mismo submodulo.
+    others="$(other_worktree_heads "$WT_PATH/$path")"
+    # shellcheck disable=SC2086 # los SHA no llevan espacios
+    [[ -n "$(git -C "$WT_PATH/$path" rev-list -n 1 HEAD --not --branches --tags --remotes $others 2>/dev/null </dev/null)" ]] && orphan+=("$path")
+  done 3< <(git -C "$WT_PATH" ls-files -s 2>/dev/null | awk '$1 == "160000" { print $2"\t"$4 }')
   if [[ ${#dirty[@]} -gt 0 ]]; then
     fail "Hay cambios sin commitear en: ${dirty[*]} (dentro de $WT_PATH). No se elimino nada; usa --force para descartarlos."
   fi
