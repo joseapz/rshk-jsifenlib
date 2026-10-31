@@ -1,7 +1,6 @@
 package com.roshka.sifen.core.fields.request.de;
 
 import com.roshka.sifen.core.exceptions.SifenException;
-import com.roshka.sifen.core.fields.util.RedondeoUtil;
 import com.roshka.sifen.core.types.CMondT;
 import com.roshka.sifen.core.types.TTImp;
 import com.roshka.sifen.core.types.TTiDE;
@@ -32,6 +31,11 @@ public class TgTotSub extends SifenObjectBase {
     private BigDecimal dDescTotal = BigDecimal.ZERO;
     private BigDecimal dAnticipo = BigDecimal.ZERO;
     private BigDecimal dRedon = BigDecimal.ZERO;
+    /**
+     * Redondeo de la operación (F013) que informa quien arma el documento. La librería no lo calcula:
+     * si no se informa, es cero y el total del documento queda exacto.
+     */
+    private BigDecimal dRedonEntrada = BigDecimal.ZERO;
     private BigDecimal dComi = BigDecimal.ZERO;
     private BigDecimal dTotGralOpe = BigDecimal.ZERO;
     private BigDecimal dIVA5 = BigDecimal.ZERO;
@@ -113,9 +117,9 @@ public class TgTotSub extends SifenObjectBase {
                 .divide(this.dTotOpe.add(this.dDescTotal), 2, RoundingMode.HALF_UP);
         this.dAnticipo = this.dTotAntItem.add(this.dTotAnt);
 
-        this.dRedon = RedondeoUtil.redondeoOficialSET(cMoneOpe, this.dTotOpe);
+        // El redondeo es un dato de entrada (lo aprueba el usuario): no se calcula acá.
+        this.dRedon = this.dRedonEntrada;
         this.dTotGralOpe = this.dTotOpe.subtract(this.dRedon).add(SifenUtil.coalesce(this.dComi, BigDecimal.ZERO));
-        this.dRedon = this.dRedon.abs();
 
         if (this.dComi != null) {
             this.dIVAComi = this.dComi.divide(BigDecimal.valueOf(1.1), scale, RoundingMode.HALF_UP);
@@ -225,7 +229,7 @@ public class TgTotSub extends SifenObjectBase {
                 this.dAnticipo = new BigDecimal(ResponseUtil.getTextValue(value));
                 break;
             case "dRedon":
-                this.dRedon = new BigDecimal(ResponseUtil.getTextValue(value));
+                this.setdRedon(new BigDecimal(ResponseUtil.getTextValue(value)));
                 break;
             case "dComi":
                 this.dComi = new BigDecimal(ResponseUtil.getTextValue(value));
@@ -340,6 +344,27 @@ public class TgTotSub extends SifenObjectBase {
 
     public BigDecimal getdAnticipo() {
         return dAnticipo;
+    }
+
+    /**
+     * Informa el redondeo de la operación, un monto que se descuenta del total (F014 = F008 - F013 +
+     * F025). No puede ser negativo; null equivale a cero.
+     */
+    public void setdRedon(BigDecimal dRedon) {
+        if (dRedon != null && dRedon.signum() < 0) {
+            throw new IllegalArgumentException("El redondeo no puede ser negativo: " + dRedon);
+        }
+        this.dRedonEntrada = dRedon == null ? BigDecimal.ZERO : normalizarEscala(dRedon);
+        this.dRedon = this.dRedonEntrada;
+    }
+
+    /**
+     * Quita los ceros decimales sobrantes ("0.0" pasa a "0"): la escala del redondeo llegaría al total
+     * (F014 = F008 - F013) y lo serializaría como "56628904.0".
+     */
+    private static BigDecimal normalizarEscala(BigDecimal valor) {
+        BigDecimal sinCeros = valor.signum() == 0 ? BigDecimal.ZERO : valor.stripTrailingZeros();
+        return sinCeros.scale() < 0 ? sinCeros.setScale(0) : sinCeros;
     }
 
     public BigDecimal getdRedon() {
