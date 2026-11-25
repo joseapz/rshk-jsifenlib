@@ -23,11 +23,7 @@ public class RedondeoDeEntradaTest {
     private static final String MUESTRA = "src/test/resources/tests/factura-simple-00.xml";
 
     private static String muestra() throws Exception {
-        // El parser de la librería espera el XML compacto y sin comentarios, como lo generan las
-        // aplicaciones.
-        return new String(Files.readAllBytes(Paths.get(MUESTRA)), StandardCharsets.UTF_8)
-                .replaceAll("(?s)<!--.*?-->", "")
-                .replaceAll(">\\s+<", "><");
+        return new String(Files.readAllBytes(Paths.get(MUESTRA)), StandardCharsets.UTF_8);
     }
 
     private static String texto(SOAPElement de, String etiqueta) {
