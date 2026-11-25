@@ -20,10 +20,10 @@ public class TxContenDE extends SifenObjectBase {
                 NodeList childNodes = value.getChildNodes();
                 for (int i = 0; i < childNodes.getLength(); i++) {
                     Node node = childNodes.item(i);
-                    if (node.getLocalName().equals("DE")) {
+                    if ("DE".equals(node.getLocalName())) {
                         DE = SifenObjectFactory.getFromNode(node, DocumentoElectronico.class);
                         DE.obtenerCDC();
-                    } else if (node.getLocalName().equals("gCamFuFD")) {
+                    } else if ("gCamFuFD".equals(node.getLocalName())) {
                         getQrLink(node);
                     }
                 }
@@ -53,7 +53,7 @@ public class TxContenDE extends SifenObjectBase {
         NodeList childNodes = gCamFuFD.getChildNodes();
         for (int i = 0; i < childNodes.getLength(); i++) {
             Node node = childNodes.item(i);
-            if (node.getLocalName().equals("dCarQR")) {
+            if ("dCarQR".equals(node.getLocalName())) {
                 DE.setEnlaceQR(ResponseUtil.getTextValue(node));
             }
         }

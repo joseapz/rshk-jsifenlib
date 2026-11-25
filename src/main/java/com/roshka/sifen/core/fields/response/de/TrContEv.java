@@ -22,7 +22,7 @@ public class TrContEv extends SifenObjectBase {
                 NodeList childNodes = value.getChildNodes();
                 for (int i = 0; i < childNodes.getLength(); i++) {
                     Node node = childNodes.item(i);
-                    if (node.getLocalName().equals("rRetEnviEventoDe")) {
+                    if ("rRetEnviEventoDe".equals(node.getLocalName())) {
                         rResEnviEventoDe = SifenObjectFactory.getFromNode(node, RespuestaRecepcionEvento.class);
                     }
                 }

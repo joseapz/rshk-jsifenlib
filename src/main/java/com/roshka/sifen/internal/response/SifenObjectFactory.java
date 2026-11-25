@@ -33,7 +33,10 @@ public class SifenObjectFactory {
         NodeList childNodes = mainNode.getChildNodes();
         for (int i = 0; i < childNodes.getLength(); i++) {
             Node node = childNodes.item(i);
-            object.setValueFromChildNode(node);
+            // Whitespace, text and comments between elements have no local name.
+            if (node.getNodeType() == Node.ELEMENT_NODE) {
+                object.setValueFromChildNode(node);
+            }
         }
     }
 }

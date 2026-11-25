@@ -50,9 +50,9 @@ public class TrGesEve extends SifenObjectBase {
             NodeList childNodes = value.getChildNodes();
             for (int i = 0; i < childNodes.getLength(); i++) {
                 Node node = childNodes.item(i);
-                if (node.getLocalName().equals("dFecFirma")) {
+                if ("dFecFirma".equals(node.getLocalName())) {
                     this.dFecFirma = ResponseUtil.getDateTimeValue(node);
-                } else if (node.getLocalName().equals("gGroupTiEvt")) {
+                } else if ("gGroupTiEvt".equals(node.getLocalName())) {
                     this.gGroupTiEvt = SifenObjectFactory.getFromNode(node, TgGroupTiEvt.class);
                 }
             }
